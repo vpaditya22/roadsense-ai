@@ -8,7 +8,7 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from roadsense.data import add_report, new_report_id, update_report
+from roadsense.data import add_report, dashboard_summary, new_report_id, update_report
 from roadsense.scoring import score_priority
 
 STATUS_ORDER = ["New", "Assigned", "In progress", "Resolved"]
@@ -42,15 +42,12 @@ def render_dashboard(reports: pd.DataFrame) -> None:
 
     filtered = reports[reports.status.isin(status_filter) & reports.issue_type.isin(issue_filter)].copy()
     st.subheader("Operations at a glance")
-    open_count = int((reports.status != "Resolved").sum())
-    urgent_count = int(((reports.priority >= 70) & (reports.status != "Resolved")).sum())
-    resolved_count = int((reports.status == "Resolved").sum())
-    avg_age = round(float(reports.loc[reports.status != "Resolved", "age_days"].mean() or 0)) if open_count else 0
+    summary = dashboard_summary(filtered)
     k1, k2, k3, k4 = st.columns(4)
-    k1.metric("Open reports", open_count, help="Synthetic sample plus reports submitted in this session")
-    k2.metric("Urgent triage", urgent_count, help="Rule-based score of 70 or higher")
-    k3.metric("Resolved", resolved_count)
-    k4.metric("Average open age", f"{avg_age} days", help="Mean age for this demo; synthetic data")
+    k1.metric("Open reports", summary["open_reports"], help="Synthetic sample plus reports submitted in this session; respects current filters")
+    k2.metric("Urgent triage", summary["urgent_reports"], help="Rule-based score of 70 or higher; respects current filters")
+    k3.metric("Resolved", summary["resolved_reports"])
+    k4.metric("Average open age", f"{summary['average_open_age_days']} days", help="Mean age for open reports in the current view")
 
     left, right = st.columns([1.55, 1])
     with left:

@@ -142,3 +142,24 @@ def update_report(
     updated.loc[matches, "status"] = status.strip()
     updated.loc[matches, "feedback"] = feedback.strip()
     return updated
+
+
+def dashboard_summary(reports: pd.DataFrame) -> dict[str, int]:
+    """Calculate headline counts from the report rows currently in view."""
+    if not isinstance(reports, pd.DataFrame):
+        raise ValueError("Reports must be provided as a pandas DataFrame.")
+    required = {"status", "priority", "age_days"}
+    missing = required - set(reports.columns)
+    if missing:
+        raise ValueError(f"Reports are missing summary fields: {', '.join(sorted(missing))}")
+
+    open_reports = reports["status"].ne("Resolved")
+    priorities = pd.to_numeric(reports["priority"], errors="coerce")
+    ages = pd.to_numeric(reports.loc[open_reports, "age_days"], errors="coerce")
+    average_age = round(float(ages.mean())) if ages.notna().any() else 0
+    return {
+        "open_reports": int(open_reports.sum()),
+        "urgent_reports": int((open_reports & priorities.ge(70)).sum()),
+        "resolved_reports": int(reports["status"].eq("Resolved").sum()),
+        "average_open_age_days": average_age,
+    }
