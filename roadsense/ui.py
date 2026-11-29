@@ -8,7 +8,7 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from roadsense.data import add_report, new_report_id
+from roadsense.data import add_report, new_report_id, update_report
 from roadsense.scoring import score_priority
 
 STATUS_ORDER = ["New", "Assigned", "In progress", "Resolved"]
@@ -87,8 +87,12 @@ def render_status_feedback(queue: pd.DataFrame) -> None:
         feedback = c2.selectbox("Community feedback", ["Awaiting confirmation", "Confirmed resolved", "Still present", "Needs follow-up"], index=["Awaiting confirmation", "Confirmed resolved", "Still present", "Needs follow-up"].index(row.feedback))
         submitted = st.form_submit_button("Save update", type="primary")
     if submitted:
-        st.session_state.reports.loc[st.session_state.reports.report_id == report_id, "status"] = new_status
-        st.session_state.reports.loc[st.session_state.reports.report_id == report_id, "feedback"] = feedback
+        st.session_state.reports = update_report(
+            st.session_state.reports,
+            report_id,
+            new_status,
+            feedback,
+        )
         st.success(f"Updated {report_id}. This change is held in the current browser session.")
         st.rerun()
 

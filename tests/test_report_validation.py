@@ -1,9 +1,7 @@
-from copy import deepcopy
-
 import pytest
 import pandas as pd
 
-from roadsense.data import add_report, load_reports, new_report_id
+from roadsense.data import add_report, load_reports, new_report_id, update_report
 
 
 def _valid_report():
@@ -155,3 +153,31 @@ def test_new_report_ids_are_unique_and_keep_the_demo_prefix():
 
     assert len(identifiers) == 100
     assert all(identifier.startswith("RS-") for identifier in identifiers)
+
+
+def test_update_report_changes_one_row_without_mutating_existing_store():
+    reports = load_reports()
+    original = reports.copy(deep=True)
+    report_id = reports.iloc[0]["report_id"]
+
+    updated = update_report(reports, report_id, "Resolved", "Confirmed resolved")
+
+    assert updated.loc[updated.report_id == report_id, "status"].iloc[0] == "Resolved"
+    assert updated.loc[updated.report_id == report_id, "feedback"].iloc[0] == "Confirmed resolved"
+    pd.testing.assert_frame_equal(reports, original)
+
+
+@pytest.mark.parametrize(
+    ("status", "feedback"),
+    [("Closed", "Still present"), ("New", "Unknown")],
+)
+def test_update_report_rejects_unsupported_workflow_values(status, feedback):
+    reports = load_reports()
+
+    with pytest.raises(ValueError):
+        update_report(reports, reports.iloc[0]["report_id"], status, feedback)
+
+
+def test_update_report_rejects_unknown_report_id():
+    with pytest.raises(ValueError, match="exactly one existing report"):
+        update_report(load_reports(), "RS-MISSING", "New", "Awaiting confirmation")

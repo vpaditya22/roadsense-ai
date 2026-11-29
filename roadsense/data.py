@@ -111,3 +111,34 @@ def add_report(reports: pd.DataFrame, report: dict) -> pd.DataFrame:
     new_row = pd.DataFrame([normalized_report])
     new_row["priority"] = new_row.apply(_score_row, axis=1)
     return pd.concat([new_row, reports], ignore_index=True)
+
+
+def update_report(
+    reports: pd.DataFrame,
+    report_id: str,
+    status: str,
+    feedback: str,
+) -> pd.DataFrame:
+    """Return a copy with one report's validated status and community feedback."""
+    if not isinstance(reports, pd.DataFrame):
+        raise ValueError("Existing reports must be provided as a pandas DataFrame.")
+    if "report_id" not in reports.columns:
+        raise ValueError("Existing reports must include report_id.")
+    if not isinstance(report_id, str) or not report_id.strip():
+        raise ValueError("Report ID must be a non-empty string.")
+    if not isinstance(status, str) or status.strip() not in REPORT_STATUSES:
+        raise ValueError("status must be one of the supported report workflow values.")
+    if not isinstance(feedback, str) or feedback.strip() not in COMMUNITY_FEEDBACK:
+        raise ValueError("feedback must be one of the supported report workflow values.")
+
+    matches = (
+        reports["report_id"].astype(str).str.strip().str.casefold()
+        == report_id.strip().casefold()
+    )
+    if int(matches.sum()) != 1:
+        raise ValueError("Report ID must match exactly one existing report.")
+
+    updated = reports.copy()
+    updated.loc[matches, "status"] = status.strip()
+    updated.loc[matches, "feedback"] = feedback.strip()
+    return updated
