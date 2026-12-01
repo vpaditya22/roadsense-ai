@@ -1,6 +1,6 @@
 import pytest
 
-from roadsense.scoring import score_priority
+from roadsense.scoring import priority_drivers, score_priority
 
 
 def test_score_is_bounded_and_has_explainable_components():
@@ -22,6 +22,20 @@ def test_vulnerable_user_context_adds_ten_points():
     without = score_priority(3, 3, 3, 10)
     with_context = score_priority(3, 3, 3, 10, True)
     assert with_context.score - without.score == 10
+
+
+def test_priority_drivers_explain_the_largest_score_contributions():
+    assert priority_drivers(5, 5, 2, 30) == ("Severity +35", "Traffic +20")
+
+
+def test_priority_drivers_handles_a_zero_additional_score():
+    assert priority_drivers(1, 1, 1, 0) == ("No additional factors",)
+
+
+@pytest.mark.parametrize("limit", [0, -1, True, 1.5])
+def test_priority_drivers_rejects_invalid_limit(limit):
+    with pytest.raises(ValueError, match="limit must be a positive integer"):
+        priority_drivers(3, 3, 3, 0, limit=limit)
 
 
 @pytest.mark.parametrize("kwargs", [

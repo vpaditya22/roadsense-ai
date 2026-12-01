@@ -15,7 +15,7 @@ from roadsense.data import (
     new_report_id,
     update_report,
 )
-from roadsense.scoring import score_priority
+from roadsense.scoring import priority_drivers, score_priority
 
 STATUS_ORDER = ["New", "Assigned", "In progress", "Resolved"]
 
@@ -70,8 +70,20 @@ def render_dashboard(reports: pd.DataFrame) -> None:
 
     st.subheader("Triage queue")
     queue = build_triage_queue(filtered)
-    display = queue[["report_id", "issue_type", "road_name", "severity", "priority", "status", "age_days", "feedback"]].rename(columns={
-        "report_id": "Report", "issue_type": "Issue", "road_name": "Street", "severity": "Severity / 5", "priority": "Priority / 100", "status": "Status", "age_days": "Age (days)", "feedback": "Community feedback",
+    queue["top_priority_drivers"] = queue.apply(
+        lambda row: ", ".join(
+            priority_drivers(
+                row.severity,
+                row.traffic,
+                row.safety_risk,
+                row.age_days,
+                row.vulnerable_users,
+            )
+        ),
+        axis=1,
+    )
+    display = queue[["report_id", "issue_type", "road_name", "severity", "priority", "top_priority_drivers", "status", "age_days", "feedback"]].rename(columns={
+        "report_id": "Report", "issue_type": "Issue", "road_name": "Street", "severity": "Severity / 5", "priority": "Priority / 100", "top_priority_drivers": "Top priority drivers", "status": "Status", "age_days": "Age (days)", "feedback": "Community feedback",
     })
     st.dataframe(display, hide_index=True, use_container_width=True, column_config={"Priority / 100": st.column_config.ProgressColumn("Priority / 100", min_value=0, max_value=100, format="%d")})
     if queue.empty:

@@ -13,6 +13,33 @@ class PriorityResult:
     factors: dict[str, int]
 
 
+def priority_drivers(
+    severity: int,
+    traffic: int,
+    safety_risk: int,
+    age_days: int,
+    vulnerable_users: bool = False,
+    limit: int = 2,
+) -> tuple[str, ...]:
+    """Return the largest positive point contributions behind a priority score."""
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
+        raise ValueError("limit must be a positive integer.")
+    result = score_priority(severity, traffic, safety_risk, age_days, vulnerable_users)
+    labels = {
+        "severity": "Severity",
+        "traffic": "Traffic",
+        "safety_risk": "Safety risk",
+        "report_age": "Time waiting",
+        "vulnerable_users": "Vulnerable users",
+    }
+    drivers = [
+        f"{labels[name]} +{points}"
+        for name, points in sorted(result.factors.items(), key=lambda item: item[1], reverse=True)
+        if points > 0
+    ][:limit]
+    return tuple(drivers) if drivers else ("No additional factors",)
+
+
 def score_priority(
     severity: int,
     traffic: int,
