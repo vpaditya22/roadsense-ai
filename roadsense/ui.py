@@ -8,7 +8,13 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from roadsense.data import add_report, dashboard_summary, new_report_id, update_report
+from roadsense.data import (
+    add_report,
+    build_triage_queue,
+    dashboard_summary,
+    new_report_id,
+    update_report,
+)
 from roadsense.scoring import score_priority
 
 STATUS_ORDER = ["New", "Assigned", "In progress", "Resolved"]
@@ -63,12 +69,14 @@ def render_dashboard(reports: pd.DataFrame) -> None:
         st.plotly_chart(chart, use_container_width=True)
 
     st.subheader("Triage queue")
-    queue = filtered.sort_values(["priority", "reported_at"], ascending=[False, True])
+    queue = build_triage_queue(filtered)
     display = queue[["report_id", "issue_type", "road_name", "severity", "priority", "status", "age_days", "feedback"]].rename(columns={
         "report_id": "Report", "issue_type": "Issue", "road_name": "Street", "severity": "Severity / 5", "priority": "Priority / 100", "status": "Status", "age_days": "Age (days)", "feedback": "Community feedback",
     })
     st.dataframe(display, hide_index=True, use_container_width=True, column_config={"Priority / 100": st.column_config.ProgressColumn("Priority / 100", min_value=0, max_value=100, format="%d")})
-    if not queue.empty:
+    if queue.empty:
+        st.info("No open reports match the current filters.")
+    else:
         render_status_feedback(queue)
 
 

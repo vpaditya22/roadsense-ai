@@ -163,3 +163,15 @@ def dashboard_summary(reports: pd.DataFrame) -> dict[str, int]:
         "resolved_reports": int(reports["status"].eq("Resolved").sum()),
         "average_open_age_days": average_age,
     }
+
+
+def build_triage_queue(reports: pd.DataFrame) -> pd.DataFrame:
+    """Return open reports ordered by priority, with older reports breaking ties."""
+    if not isinstance(reports, pd.DataFrame):
+        raise ValueError("Reports must be provided as a pandas DataFrame.")
+    required = {"status", "priority", "reported_at"}
+    missing = required - set(reports.columns)
+    if missing:
+        raise ValueError(f"Reports are missing queue fields: {', '.join(sorted(missing))}")
+    queue = reports.loc[reports["status"].ne("Resolved")].copy()
+    return queue.sort_values(["priority", "reported_at"], ascending=[False, True])
