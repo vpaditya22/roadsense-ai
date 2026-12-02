@@ -12,6 +12,7 @@ from roadsense.data import (
     add_report,
     build_triage_queue,
     dashboard_summary,
+    filter_reports,
     new_report_id,
     update_report,
 )
@@ -42,11 +43,13 @@ def render_dashboard(reports: pd.DataFrame) -> None:
         st.header("Explore reports")
         status_filter = st.multiselect("Status", STATUS_ORDER, default=STATUS_ORDER)
         issue_filter = st.multiselect("Issue type", sorted(reports.issue_type.unique()), default=sorted(reports.issue_type.unique()))
+        report_search = st.text_input("Find report, street, or description")
+        minimum_priority = st.slider("Minimum priority", 0, 100, 0)
         st.divider()
         st.caption("Prototype boundary")
         st.caption("No live city feeds, dispatch, or model inference are connected.")
 
-    filtered = reports[reports.status.isin(status_filter) & reports.issue_type.isin(issue_filter)].copy()
+    filtered = filter_reports(reports, status_filter, issue_filter, report_search, minimum_priority)
     st.subheader("Operations at a glance")
     summary = dashboard_summary(filtered)
     k1, k2, k3, k4 = st.columns(4)

@@ -175,3 +175,34 @@ def build_triage_queue(reports: pd.DataFrame) -> pd.DataFrame:
         raise ValueError(f"Reports are missing queue fields: {', '.join(sorted(missing))}")
     queue = reports.loc[reports["status"].ne("Resolved")].copy()
     return queue.sort_values(["priority", "reported_at"], ascending=[False, True])
+
+
+def filter_reports(
+    reports: pd.DataFrame,
+    statuses: list[str],
+    issue_types: list[str],
+    search_text: str = "",
+    minimum_priority: int = 0,
+) -> pd.DataFrame:
+    """Filter reports by workflow, issue, priority, and identifying text."""
+    if not isinstance(reports, pd.DataFrame):
+        raise ValueError("Reports must be provided as a pandas DataFrame.")
+    required = {"status", "issue_type", "priority", "report_id", "road_name", "description"}
+    missing = required - set(reports.columns)
+    if missing:
+        raise ValueError(f"Reports are missing filter fields: {', '.join(sorted(missing))}")
+    if not isinstance(search_text, str):
+        raise ValueError("Search text must be a string.")
+    if isinstance(minimum_priority, bool) or not isinstance(minimum_priority, int) or not 0 <= minimum_priority <= 100:
+        raise ValueError("Minimum priority must be an integer between 0 and 100.")
+
+    mask = reports["status"].isin(statuses) & reports["issue_type"].isin(issue_types)
+    priorities = pd.to_numeric(reports["priority"], errors="coerce")
+    mask &= priorities.ge(minimum_priority)
+    query = search_text.strip()
+    if query:
+        searchable = reports[["report_id", "road_name", "description"]].fillna("").astype(str)
+        mask &= searchable.apply(lambda column: column.str.contains(query, case=False, regex=False)).any(axis=1)
+    return reports.loc[mask].copy()
+
+
