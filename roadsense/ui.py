@@ -14,6 +14,7 @@ from roadsense.data import (
     dashboard_summary,
     filter_reports,
     new_report_id,
+    triage_queue_csv,
     update_report,
 )
 from roadsense.scoring import priority_drivers, score_priority
@@ -73,6 +74,13 @@ def render_dashboard(reports: pd.DataFrame) -> None:
 
     st.subheader("Triage queue")
     queue = build_triage_queue(filtered)
+    st.download_button(
+        "Download open triage queue as CSV",
+        data=triage_queue_csv(filtered),
+        file_name="roadsense-triage-queue.csv",
+        mime="text/csv",
+        disabled=queue.empty,
+    )
     queue["top_priority_drivers"] = queue.apply(
         lambda row: ", ".join(
             priority_drivers(

@@ -206,3 +206,16 @@ def filter_reports(
     return reports.loc[mask].copy()
 
 
+def triage_queue_csv(reports: pd.DataFrame) -> str:
+    """Export a filtered triage queue with the fields needed for handoff."""
+    columns = [
+        "report_id", "issue_type", "road_name", "latitude", "longitude",
+        "priority", "status", "reported_at", "age_days", "feedback",
+    ]
+    missing = set(columns) - set(reports.columns)
+    if missing:
+        raise ValueError(f"Reports are missing export fields: {', '.join(sorted(missing))}")
+    queue = build_triage_queue(reports)
+    return queue[columns].to_csv(index=False)
+
+
