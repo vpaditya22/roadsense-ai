@@ -167,6 +167,23 @@ def test_update_report_changes_one_row_without_mutating_existing_store():
     pd.testing.assert_frame_equal(reports, original)
 
 
+def test_update_report_rejects_backward_status_transition():
+    reports = load_reports()
+    assigned_id = reports.loc[reports.status.eq("Assigned"), "report_id"].iloc[0]
+
+    with pytest.raises(ValueError, match="cannot move from 'Assigned' to 'New'"):
+        update_report(reports, assigned_id, "New", "Awaiting confirmation")
+
+
+def test_resolved_report_can_be_reopened_for_follow_up():
+    reports = load_reports()
+    resolved_id = reports.loc[reports.status.eq("Resolved"), "report_id"].iloc[0]
+
+    updated = update_report(reports, resolved_id, "In progress", "Still present")
+
+    assert updated.loc[updated.report_id.eq(resolved_id), "status"].iloc[0] == "In progress"
+
+
 @pytest.mark.parametrize(
     ("status", "feedback"),
     [("Closed", "Still present"), ("New", "Unknown")],

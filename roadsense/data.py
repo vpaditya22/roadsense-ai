@@ -17,6 +17,12 @@ COMMUNITY_FEEDBACK = {
     "Still present",
     "Needs follow-up",
 }
+ALLOWED_STATUS_TRANSITIONS = {
+    "New": {"New", "Assigned", "In progress", "Resolved"},
+    "Assigned": {"Assigned", "In progress", "Resolved"},
+    "In progress": {"Assigned", "In progress", "Resolved"},
+    "Resolved": {"In progress", "Resolved"},
+}
 
 
 def new_report_id() -> str:
@@ -137,6 +143,10 @@ def update_report(
     )
     if int(matches.sum()) != 1:
         raise ValueError("Report ID must match exactly one existing report.")
+
+    current_status = reports.loc[matches, "status"].iloc[0]
+    if status.strip() not in ALLOWED_STATUS_TRANSITIONS.get(current_status, set()):
+        raise ValueError(f"Report status cannot move from {current_status!r} to {status.strip()!r}.")
 
     updated = reports.copy()
     updated.loc[matches, "status"] = status.strip()
