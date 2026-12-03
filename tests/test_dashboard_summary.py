@@ -21,6 +21,7 @@ def test_dashboard_summary_calculates_counts_and_mean_open_age():
         "urgent_reports": 1,
         "resolved_reports": 1,
         "average_open_age_days": 15,
+        "overdue_reports": 1,
     }
 
 
@@ -33,6 +34,7 @@ def test_dashboard_summary_respects_a_filtered_view():
         "urgent_reports": 1,
         "resolved_reports": 1,
         "average_open_age_days": 10,
+        "overdue_reports": 0,
     }
 
 
@@ -42,9 +44,21 @@ def test_dashboard_summary_handles_empty_view():
         "urgent_reports": 0,
         "resolved_reports": 0,
         "average_open_age_days": 0,
+        "overdue_reports": 0,
     }
 
 
 def test_dashboard_summary_rejects_missing_summary_fields():
     with pytest.raises(ValueError, match="summary fields"):
         dashboard_summary(pd.DataFrame({"status": ["New"]}))
+
+
+def test_dashboard_summary_uses_custom_overdue_threshold_and_open_reports_only():
+    summary = dashboard_summary(_reports(), overdue_after_days=6)
+
+    assert summary["overdue_reports"] == 2
+
+
+def test_dashboard_summary_rejects_invalid_overdue_threshold():
+    with pytest.raises(ValueError, match="Overdue threshold"):
+        dashboard_summary(_reports(), overdue_after_days=True)

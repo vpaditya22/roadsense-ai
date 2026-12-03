@@ -53,11 +53,12 @@ def render_dashboard(reports: pd.DataFrame) -> None:
     filtered = filter_reports(reports, status_filter, issue_filter, report_search, minimum_priority)
     st.subheader("Operations at a glance")
     summary = dashboard_summary(filtered)
-    k1, k2, k3, k4 = st.columns(4)
+    k1, k2, k3, k4, k5 = st.columns(5)
     k1.metric("Open reports", summary["open_reports"], help="Synthetic sample plus reports submitted in this session; respects current filters")
     k2.metric("Urgent triage", summary["urgent_reports"], help="Rule-based score of 70 or higher; respects current filters")
     k3.metric("Resolved", summary["resolved_reports"])
     k4.metric("Average open age", f"{summary['average_open_age_days']} days", help="Mean age for open reports in the current view")
+    k5.metric("Overdue reports", summary["overdue_reports"], help="Open reports waiting at least 14 days in the current view")
 
     left, right = st.columns([1.55, 1])
     with left:

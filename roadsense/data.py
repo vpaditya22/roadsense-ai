@@ -154,10 +154,12 @@ def update_report(
     return updated
 
 
-def dashboard_summary(reports: pd.DataFrame) -> dict[str, int]:
+def dashboard_summary(reports: pd.DataFrame, overdue_after_days: int = 14) -> dict[str, int]:
     """Calculate headline counts from the report rows currently in view."""
     if not isinstance(reports, pd.DataFrame):
         raise ValueError("Reports must be provided as a pandas DataFrame.")
+    if isinstance(overdue_after_days, bool) or not isinstance(overdue_after_days, int) or overdue_after_days < 1:
+        raise ValueError("Overdue threshold must be a positive integer number of days.")
     required = {"status", "priority", "age_days"}
     missing = required - set(reports.columns)
     if missing:
@@ -167,11 +169,13 @@ def dashboard_summary(reports: pd.DataFrame) -> dict[str, int]:
     priorities = pd.to_numeric(reports["priority"], errors="coerce")
     ages = pd.to_numeric(reports.loc[open_reports, "age_days"], errors="coerce")
     average_age = round(float(ages.mean())) if ages.notna().any() else 0
+    overdue = open_reports & pd.to_numeric(reports["age_days"], errors="coerce").ge(overdue_after_days)
     return {
         "open_reports": int(open_reports.sum()),
         "urgent_reports": int((open_reports & priorities.ge(70)).sum()),
         "resolved_reports": int(reports["status"].eq("Resolved").sum()),
         "average_open_age_days": average_age,
+        "overdue_reports": int(overdue.sum()),
     }
 
 
