@@ -6,6 +6,7 @@ import math
 from pathlib import Path
 from uuid import uuid4
 
+import numpy as np
 import pandas as pd
 
 DATA_PATH = Path(__file__).resolve().parents[1] / "data" / "sample_reports.csv"
@@ -231,5 +232,42 @@ def triage_queue_csv(reports: pd.DataFrame) -> str:
         raise ValueError(f"Reports are missing export fields: {', '.join(sorted(missing))}")
     queue = build_triage_queue(reports)
     return queue[columns].to_csv(index=False)
+
+
+def find_nearby_reports(
+    reports: pd.DataFrame,
+    latitude: float,
+    longitude: float,
+    radius_m: float = 100,
+    issue_type: str | None = None,
+) -> pd.DataFrame:
+    """Find matching issue reports within a geographic radius using haversine distance."""
+    if not isinstance(reports, pd.DataFrame):
+        raise ValueError("Reports must be provided as a pandas DataFrame.")
+    required = {"report_id", "issue_type", "latitude", "longitude"}
+    missing = required - set(reports.columns)
+    if missing:
+        raise ValueError(f"Reports are missing location fields: {', '.join(sorted(missing))}")
+    try:
+        lat, lon, radius = float(latitude), float(longitude), float(radius_m)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Coordinates and search radius must be finite numbers.") from exc
+    if not np.isfinite([lat, lon, radius]).all() or not -90 <= lat <= 90 or not -180 <= lon <= 180 or radius <= 0:
+        raise ValueError("Coordinates must be valid and search radius must be positive.")
+    if issue_type is not None and not isinstance(issue_type, str):
+        raise ValueError("Issue type must be a string when provided.")
+
+    candidates = reports.copy()
+    if issue_type is not None:
+        candidates = candidates.loc[candidates["issue_type"].eq(issue_type)].copy()
+    candidate_lat = np.radians(pd.to_numeric(candidates["latitude"], errors="coerce"))
+    candidate_lon = np.radians(pd.to_numeric(candidates["longitude"], errors="coerce"))
+    lat_rad, lon_rad = np.radians(lat), np.radians(lon)
+    delta_lat = candidate_lat - lat_rad
+    delta_lon = candidate_lon - lon_rad
+    haversine = np.sin(delta_lat / 2) ** 2 + np.cos(lat_rad) * np.cos(candidate_lat) * np.sin(delta_lon / 2) ** 2
+    candidates["distance_m"] = 2 * 6_371_000 * np.arcsin(np.sqrt(np.clip(haversine, 0, 1)))
+    nearby = candidates.loc[candidates["distance_m"].le(radius)].copy()
+    return nearby.sort_values(["distance_m", "report_id"])
 
 

@@ -12,6 +12,7 @@ from roadsense.data import (
     add_report,
     build_triage_queue,
     dashboard_summary,
+    find_nearby_reports,
     filter_reports,
     new_report_id,
     triage_queue_csv,
@@ -158,6 +159,19 @@ def render_report_form() -> None:
                   "severity": severity, "traffic": traffic, "safety_risk": safety_risk, "age_days": 0,
                   "vulnerable_users": vulnerable_users, "status": "New", "feedback": "Awaiting confirmation",
                   "reported_at": pd.Timestamp(date.today()), "description": description.strip(), "image_attached": photo is not None}
+        nearby = find_nearby_reports(
+            st.session_state.reports,
+            lat,
+            lon,
+            radius_m=100,
+            issue_type=issue,
+        )
+        if not nearby.empty:
+            matches = ", ".join(
+                f"{row.report_id} ({row.distance_m:.0f} m)"
+                for row in nearby.head(3).itertuples()
+            )
+            st.warning(f"Possible nearby reports of this issue: {matches}. Your report will still be submitted for review.")
         st.session_state.reports = add_report(st.session_state.reports, report)
         st.success(f"Report {report_id} added to the in-session demo queue. Thank you for helping improve street safety.")
         st.caption("A production service would confirm receipt, protect contact and image data, and provide a real municipal follow-up channel.")
