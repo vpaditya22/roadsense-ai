@@ -137,6 +137,10 @@ def render_report_form() -> None:
         c1, c2 = st.columns(2)
         lat = c1.number_input("Latitude (demo area)", min_value=22.60, max_value=22.85, value=22.7196, format="%.5f", help="Approximate Indore coordinates for the prototype")
         lon = c2.number_input("Longitude (demo area)", min_value=75.75, max_value=75.95, value=75.8577, format="%.5f")
+        exposure_col, safety_col = st.columns(2)
+        traffic = exposure_col.slider("Traffic exposure", min_value=1, max_value=5, value=3, help="Estimated road use, from low to high")
+        safety_risk = safety_col.slider("Safety risk", min_value=1, max_value=5, value=3, help="Observed potential for immediate harm, from low to high")
+        vulnerable_users = st.checkbox("Near a school, crossing, or route used by vulnerable road users")
         description = st.text_area("What should the repair team know?", max_chars=300, placeholder="Describe the damage or any immediate safety concern.")
         photo = st.file_uploader("Add a photo (optional)", type=["jpg", "jpeg", "png"], help="The active Streamlit server receives the image in session memory. This prototype does not save or analyze it.")
         consent = st.checkbox("I understand this portfolio prototype stores my report only in this browser session.")
@@ -151,8 +155,8 @@ def render_report_form() -> None:
         severity = {"Minor": 2, "Moderate": 3, "Severe": 5}[severity_label]
         report_id = new_report_id()
         report = {"report_id": report_id, "issue_type": issue, "road_name": location.strip(), "latitude": lat, "longitude": lon,
-                  "severity": severity, "traffic": 3, "safety_risk": 4 if severity == 5 else 2, "age_days": 0,
-                  "vulnerable_users": False, "status": "New", "feedback": "Awaiting confirmation",
+                  "severity": severity, "traffic": traffic, "safety_risk": safety_risk, "age_days": 0,
+                  "vulnerable_users": vulnerable_users, "status": "New", "feedback": "Awaiting confirmation",
                   "reported_at": pd.Timestamp(date.today()), "description": description.strip(), "image_attached": photo is not None}
         st.session_state.reports = add_report(st.session_state.reports, report)
         st.success(f"Report {report_id} added to the in-session demo queue. Thank you for helping improve street safety.")
