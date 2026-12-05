@@ -47,19 +47,20 @@ def render_dashboard(reports: pd.DataFrame) -> None:
         issue_filter = st.multiselect("Issue type", sorted(reports.issue_type.unique()), default=sorted(reports.issue_type.unique()))
         report_search = st.text_input("Find report, street, or description")
         minimum_priority = st.slider("Minimum priority", 0, 100, 0)
+        overdue_after_days = st.slider("Overdue after (days)", 1, 60, 14)
         st.divider()
         st.caption("Prototype boundary")
         st.caption("No live city feeds, dispatch, or model inference are connected.")
 
     filtered = filter_reports(reports, status_filter, issue_filter, report_search, minimum_priority)
     st.subheader("Operations at a glance")
-    summary = dashboard_summary(filtered)
+    summary = dashboard_summary(filtered, overdue_after_days=overdue_after_days)
     k1, k2, k3, k4, k5 = st.columns(5)
     k1.metric("Open reports", summary["open_reports"], help="Synthetic sample plus reports submitted in this session; respects current filters")
     k2.metric("Urgent triage", summary["urgent_reports"], help="Rule-based score of 70 or higher; respects current filters")
     k3.metric("Resolved", summary["resolved_reports"])
     k4.metric("Average open age", f"{summary['average_open_age_days']} days", help="Mean age for open reports in the current view")
-    k5.metric("Overdue reports", summary["overdue_reports"], help="Open reports waiting at least 14 days in the current view")
+    k5.metric("Overdue reports", summary["overdue_reports"], help=f"Open reports waiting at least {overdue_after_days} days in the current view")
 
     left, right = st.columns([1.55, 1])
     with left:
