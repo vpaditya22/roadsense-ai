@@ -186,6 +186,22 @@ def test_resolved_report_can_be_reopened_for_follow_up():
 
 @pytest.mark.parametrize(
     ("status", "feedback"),
+    [
+        ("Resolved", "Awaiting confirmation"),
+        ("Resolved", "Still present"),
+        ("In progress", "Confirmed resolved"),
+    ],
+)
+def test_update_report_rejects_conflicting_status_and_feedback(status, feedback):
+    reports = load_reports()
+    report_id = reports.loc[reports.status.eq("New"), "report_id"].iloc[0]
+
+    with pytest.raises(ValueError, match="Resolved|Confirmed resolved"):
+        update_report(reports, report_id, status, feedback)
+
+
+@pytest.mark.parametrize(
+    ("status", "feedback"),
     [("Closed", "Still present"), ("New", "Unknown")],
 )
 def test_update_report_rejects_unsupported_workflow_values(status, feedback):

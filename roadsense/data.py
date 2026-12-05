@@ -137,6 +137,12 @@ def update_report(
         raise ValueError("status must be one of the supported report workflow values.")
     if not isinstance(feedback, str) or feedback.strip() not in COMMUNITY_FEEDBACK:
         raise ValueError("feedback must be one of the supported report workflow values.")
+    normalized_status = status.strip()
+    normalized_feedback = feedback.strip()
+    if normalized_status == "Resolved" and normalized_feedback != "Confirmed resolved":
+        raise ValueError("Resolved reports must have Confirmed resolved community feedback.")
+    if normalized_feedback == "Confirmed resolved" and normalized_status != "Resolved":
+        raise ValueError("Confirmed resolved feedback requires Resolved report status.")
 
     matches = (
         reports["report_id"].astype(str).str.strip().str.casefold()
@@ -146,12 +152,12 @@ def update_report(
         raise ValueError("Report ID must match exactly one existing report.")
 
     current_status = reports.loc[matches, "status"].iloc[0]
-    if status.strip() not in ALLOWED_STATUS_TRANSITIONS.get(current_status, set()):
-        raise ValueError(f"Report status cannot move from {current_status!r} to {status.strip()!r}.")
+    if normalized_status not in ALLOWED_STATUS_TRANSITIONS.get(current_status, set()):
+        raise ValueError(f"Report status cannot move from {current_status!r} to {normalized_status!r}.")
 
     updated = reports.copy()
-    updated.loc[matches, "status"] = status.strip()
-    updated.loc[matches, "feedback"] = feedback.strip()
+    updated.loc[matches, "status"] = normalized_status
+    updated.loc[matches, "feedback"] = normalized_feedback
     return updated
 
 
