@@ -24,6 +24,7 @@ ALLOWED_STATUS_TRANSITIONS = {
     "In progress": {"Assigned", "In progress", "Resolved"},
     "Resolved": {"In progress", "Resolved"},
 }
+OPEN_REPORT_FEEDBACK = ("Awaiting confirmation", "Still present", "Needs follow-up")
 
 
 def new_report_id() -> str:
@@ -159,6 +160,13 @@ def update_report(
     updated.loc[matches, "status"] = normalized_status
     updated.loc[matches, "feedback"] = normalized_feedback
     return updated
+
+
+def feedback_options_for_status(status: str) -> tuple[str, ...]:
+    """Return feedback choices consistent with the selected report status."""
+    if status not in REPORT_STATUSES:
+        raise ValueError("status must be one of the supported report workflow values.")
+    return ("Confirmed resolved",) if status == "Resolved" else OPEN_REPORT_FEEDBACK
 
 
 def dashboard_summary(reports: pd.DataFrame, overdue_after_days: int = 14) -> dict[str, int]:

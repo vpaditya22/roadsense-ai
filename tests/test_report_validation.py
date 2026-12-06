@@ -1,7 +1,13 @@
 import pytest
 import pandas as pd
 
-from roadsense.data import add_report, load_reports, new_report_id, update_report
+from roadsense.data import (
+    add_report,
+    feedback_options_for_status,
+    load_reports,
+    new_report_id,
+    update_report,
+)
 
 
 def _valid_report():
@@ -198,6 +204,11 @@ def test_update_report_rejects_conflicting_status_and_feedback(status, feedback)
 
     with pytest.raises(ValueError, match="Resolved|Confirmed resolved"):
         update_report(reports, report_id, status, feedback)
+
+
+def test_feedback_choices_follow_selected_report_status():
+    assert feedback_options_for_status("Resolved") == ("Confirmed resolved",)
+    assert "Confirmed resolved" not in feedback_options_for_status("In progress")
 
 
 @pytest.mark.parametrize(

@@ -10,10 +10,12 @@ import streamlit as st
 
 from roadsense.data import (
     add_report,
+    ALLOWED_STATUS_TRANSITIONS,
     build_triage_queue,
     dashboard_summary,
     find_nearby_reports,
     filter_reports,
+    feedback_options_for_status,
     new_report_id,
     triage_queue_csv,
     update_report,
@@ -109,15 +111,28 @@ def render_dashboard(reports: pd.DataFrame) -> None:
 def render_status_feedback(queue: pd.DataFrame) -> None:
     st.subheader("Update a report")
     options = {f"{row.report_id} · {row.issue_type} · {row.road_name}": row.report_id for row in queue.itertuples()}
-    with st.form("status_update"):
-        selected = st.selectbox("Report", list(options))
-        report_id = options[selected]
-        row = queue.loc[queue.report_id == report_id].iloc[0]
-        c1, c2 = st.columns(2)
-        new_status = c1.selectbox("Status", STATUS_ORDER, index=STATUS_ORDER.index(row.status))
-        feedback = c2.selectbox("Community feedback", ["Awaiting confirmation", "Confirmed resolved", "Still present", "Needs follow-up"], index=["Awaiting confirmation", "Confirmed resolved", "Still present", "Needs follow-up"].index(row.feedback))
-        submitted = st.form_submit_button("Save update", type="primary")
-    if submitted:
+    selected = st.selectbox("Report", list(options))
+    report_id = options[selected]
+    row = queue.loc[queue.report_id == report_id].iloc[0]
+    allowed_statuses = [
+        status for status in STATUS_ORDER
+        if status in ALLOWED_STATUS_TRANSITIONS.get(row.status, set())
+    ]
+    new_status = st.selectbox(
+        "Status",
+        allowed_statuses,
+        index=allowed_statuses.index(row.status),
+        key=f"status-{report_id}",
+    )
+    feedback_options = feedback_options_for_status(new_status)
+    feedback_default = row.feedback if row.feedback in feedback_options else feedback_options[0]
+    feedback = st.selectbox(
+        "Community feedback",
+        feedback_options,
+        index=feedback_options.index(feedback_default),
+        key=f"feedback-{report_id}",
+    )
+    if st.button("Save update", type="primary"):
         st.session_state.reports = update_report(
             st.session_state.reports,
             report_id,
