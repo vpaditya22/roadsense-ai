@@ -42,12 +42,17 @@ def test_triage_queue_csv_exports_only_open_reports_in_priority_order():
         reported_at=pd.to_datetime(["2026-01-03", "2026-01-02", "2026-01-01"]),
         age_days=[3, 4, 5],
         feedback=["Awaiting confirmation"] * 3,
+        severity=[4, 3, 5],
+        traffic=[3, 2, 4],
+        safety_risk=[4, 3, 5],
+        vulnerable_users=[False, False, True],
     )
 
     exported = pd.read_csv(pd.io.common.StringIO(triage_queue_csv(reports)))
 
     assert exported.report_id.tolist() == ["RS-1", "RS-2"]
     assert "description" not in exported.columns
+    assert {"severity", "traffic", "safety_risk", "vulnerable_users", "top_priority_drivers"} <= set(exported.columns)
 
 
 def test_triage_queue_csv_reports_missing_handoff_fields():

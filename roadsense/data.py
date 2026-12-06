@@ -239,12 +239,27 @@ def triage_queue_csv(reports: pd.DataFrame) -> str:
     """Export a filtered triage queue with the fields needed for handoff."""
     columns = [
         "report_id", "issue_type", "road_name", "latitude", "longitude",
-        "priority", "status", "reported_at", "age_days", "feedback",
+        "severity", "traffic", "safety_risk", "vulnerable_users", "priority",
+        "status", "reported_at", "age_days", "feedback", "top_priority_drivers",
     ]
-    missing = set(columns) - set(reports.columns)
+    missing = set(columns[:-1]) - set(reports.columns)
     if missing:
         raise ValueError(f"Reports are missing export fields: {', '.join(sorted(missing))}")
     queue = build_triage_queue(reports)
+    from roadsense.scoring import priority_drivers
+
+    queue["top_priority_drivers"] = queue.apply(
+        lambda row: ", ".join(
+            priority_drivers(
+                row.severity,
+                row.traffic,
+                row.safety_risk,
+                row.age_days,
+                row.vulnerable_users,
+            )
+        ),
+        axis=1,
+    )
     return queue[columns].to_csv(index=False)
 
 
