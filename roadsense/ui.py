@@ -16,6 +16,7 @@ from roadsense.data import (
     find_nearby_reports,
     filter_reports,
     feedback_options_for_status,
+    issue_type_summary,
     new_report_id,
     triage_queue_csv,
     update_report,
@@ -76,6 +77,19 @@ def render_dashboard(reports: pd.DataFrame) -> None:
                        color_discrete_map={"New": "#e5a34d", "Assigned": "#4d82b8", "In progress": "#8b78c8", "Resolved": "#40a784"})
         chart.update_layout(showlegend=False, height=250, margin=dict(l=0, r=10, t=10, b=0), paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
         st.plotly_chart(chart, use_container_width=True)
+
+    st.subheader("Open workload by issue type")
+    issue_summary = issue_type_summary(filtered)
+    issue_chart = px.bar(
+        issue_summary,
+        x="open_reports",
+        y="issue_type",
+        orientation="h",
+        hover_data=["total_reports", "urgent_reports", "average_priority"],
+        title="Open and urgent reports by issue category",
+        labels={"open_reports": "Open reports", "issue_type": "Issue type"},
+    )
+    st.plotly_chart(issue_chart, use_container_width=True)
 
     st.subheader("Triage queue")
     queue = build_triage_queue(filtered)
