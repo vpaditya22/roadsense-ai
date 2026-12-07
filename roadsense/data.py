@@ -194,6 +194,39 @@ def dashboard_summary(reports: pd.DataFrame, overdue_after_days: int = 14) -> di
     }
 
 
+def issue_type_summary(reports: pd.DataFrame) -> pd.DataFrame:
+    """Summarize total, open, and urgent workload by issue type."""
+    if not isinstance(reports, pd.DataFrame):
+        raise ValueError("Reports must be provided as a pandas DataFrame.")
+    required = {"issue_type", "status", "priority"}
+    missing = required - set(reports.columns)
+    if missing:
+        raise ValueError(f"Reports are missing issue summary fields: {', '.join(sorted(missing))}")
+    columns = ["issue_type", "total_reports", "open_reports", "urgent_reports", "average_priority"]
+    if reports.empty:
+        return pd.DataFrame(columns=columns)
+
+    frame = reports[["issue_type", "status", "priority"]].copy()
+    frame["issue_type"] = frame["issue_type"].fillna("Unknown").astype(str).str.strip()
+    frame.loc[frame["issue_type"].eq(""), "issue_type"] = "Unknown"
+    frame["priority"] = pd.to_numeric(frame["priority"], errors="coerce")
+    frame["is_open"] = frame["status"].ne("Resolved")
+    frame["is_urgent"] = frame["is_open"] & frame["priority"].ge(70)
+    result = (
+        frame.groupby("issue_type", as_index=False)
+        .agg(
+            total_reports=("issue_type", "size"),
+            open_reports=("is_open", "sum"),
+            urgent_reports=("is_urgent", "sum"),
+            average_priority=("priority", "mean"),
+        )
+    )
+    return result.sort_values(
+        ["open_reports", "urgent_reports", "issue_type"],
+        ascending=[False, False, True],
+    ).reset_index(drop=True)
+
+
 def build_triage_queue(reports: pd.DataFrame) -> pd.DataFrame:
     """Return open reports ordered by priority, with older reports breaking ties."""
     if not isinstance(reports, pd.DataFrame):
