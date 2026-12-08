@@ -227,6 +227,36 @@ def issue_type_summary(reports: pd.DataFrame) -> pd.DataFrame:
     ).reset_index(drop=True)
 
 
+def age_bucket_summary(reports: pd.DataFrame) -> pd.DataFrame:
+    """Count open reports and urgent items across stable report-age bands."""
+    if not isinstance(reports, pd.DataFrame):
+        raise ValueError("Reports must be provided as a pandas DataFrame.")
+    required = {"status", "age_days", "priority"}
+    missing = required - set(reports.columns)
+    if missing:
+        raise ValueError(f"Reports are missing age summary fields: {', '.join(sorted(missing))}")
+    frame = reports.loc[reports["status"].ne("Resolved")].copy()
+    frame["age_days"] = pd.to_numeric(frame["age_days"], errors="coerce")
+    if frame["age_days"].dropna().lt(0).any():
+        raise ValueError("Report ages cannot be negative.")
+    frame["priority"] = pd.to_numeric(frame["priority"], errors="coerce")
+    bands = (
+        ("0–6 days", lambda age: age.le(6)),
+        ("7–13 days", lambda age: age.between(7, 13)),
+        ("14–30 days", lambda age: age.between(14, 30)),
+        ("31+ days", lambda age: age.ge(31)),
+    )
+    rows = []
+    for label, predicate in bands:
+        band = frame.loc[predicate(frame["age_days"])]
+        rows.append({
+            "Age band": label,
+            "Open reports": int(len(band)),
+            "Urgent reports": int(band["priority"].ge(70).sum()),
+        })
+    return pd.DataFrame(rows)
+
+
 def build_triage_queue(reports: pd.DataFrame) -> pd.DataFrame:
     """Return open reports ordered by priority, with older reports breaking ties."""
     if not isinstance(reports, pd.DataFrame):
