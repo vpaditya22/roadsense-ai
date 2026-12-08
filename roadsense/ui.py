@@ -9,6 +9,7 @@ import plotly.express as px
 import streamlit as st
 
 from roadsense.data import (
+    age_bucket_summary,
     add_report,
     ALLOWED_STATUS_TRANSITIONS,
     build_triage_queue,
@@ -90,6 +91,18 @@ def render_dashboard(reports: pd.DataFrame) -> None:
         labels={"open_reports": "Open reports", "issue_type": "Issue type"},
     )
     st.plotly_chart(issue_chart, use_container_width=True)
+
+    st.subheader("Open report age")
+    age_summary = age_bucket_summary(filtered)
+    age_chart = px.bar(
+        age_summary,
+        x="Open reports",
+        y="Age band",
+        orientation="h",
+        hover_data=["Urgent reports"],
+        title="Backlog grouped by time waiting",
+    )
+    st.plotly_chart(age_chart, use_container_width=True)
 
     st.subheader("Triage queue")
     queue = build_triage_queue(filtered)
