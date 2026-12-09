@@ -227,6 +227,36 @@ def issue_type_summary(reports: pd.DataFrame) -> pd.DataFrame:
     ).reset_index(drop=True)
 
 
+def issue_resolution_summary(reports: pd.DataFrame) -> pd.DataFrame:
+    """Summarize resolved counts and resolution rates by issue type."""
+    if not isinstance(reports, pd.DataFrame):
+        raise ValueError("Reports must be provided as a pandas DataFrame.")
+    required = {"issue_type", "status"}
+    missing = required - set(reports.columns)
+    if missing:
+        raise ValueError(f"Reports are missing resolution summary fields: {', '.join(sorted(missing))}")
+    columns = ["issue_type", "total_reports", "resolved_reports", "resolution_rate"]
+    if reports.empty:
+        return pd.DataFrame(columns=columns)
+
+    frame = reports[["issue_type", "status"]].copy()
+    frame["issue_type"] = frame["issue_type"].fillna("Unknown").astype(str).str.strip()
+    frame.loc[frame["issue_type"].eq(""), "issue_type"] = "Unknown"
+    frame["is_resolved"] = frame["status"].eq("Resolved")
+    summary = (
+        frame.groupby("issue_type", as_index=False)
+        .agg(
+            total_reports=("issue_type", "size"),
+            resolved_reports=("is_resolved", "sum"),
+        )
+    )
+    summary["resolution_rate"] = summary["resolved_reports"] / summary["total_reports"]
+    return summary.sort_values(
+        ["resolution_rate", "total_reports", "issue_type"],
+        ascending=[False, False, True],
+    ).reset_index(drop=True)
+
+
 def age_bucket_summary(reports: pd.DataFrame) -> pd.DataFrame:
     """Count open reports and urgent items across stable report-age bands."""
     if not isinstance(reports, pd.DataFrame):
