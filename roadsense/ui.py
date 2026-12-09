@@ -18,6 +18,7 @@ from roadsense.data import (
     filter_reports,
     feedback_options_for_status,
     issue_type_summary,
+    issue_resolution_summary,
     new_report_id,
     triage_queue_csv,
     update_report,
@@ -91,6 +92,26 @@ def render_dashboard(reports: pd.DataFrame) -> None:
         labels={"open_reports": "Open reports", "issue_type": "Issue type"},
     )
     st.plotly_chart(issue_chart, use_container_width=True)
+
+    st.subheader("Resolution rate by issue type")
+    resolution_summary = issue_resolution_summary(filtered)
+    if resolution_summary.empty:
+        st.info("No reports match the current filters, so resolution rates are unavailable.")
+    else:
+        resolution_chart = px.bar(
+            resolution_summary,
+            x="resolution_rate",
+            y="issue_type",
+            orientation="h",
+            hover_data=["total_reports", "resolved_reports"],
+            title="Share of reports marked resolved by issue category",
+            labels={
+                "resolution_rate": "Resolved share",
+                "issue_type": "Issue type",
+            },
+        )
+        resolution_chart.update_xaxes(tickformat=".0%", range=[0, 1])
+        st.plotly_chart(resolution_chart, use_container_width=True)
 
     st.subheader("Open report age")
     age_summary = age_bucket_summary(filtered)
