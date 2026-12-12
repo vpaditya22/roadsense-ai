@@ -393,3 +393,71 @@ def find_nearby_reports(
     return nearby.sort_values(["distance_m", "report_id"])
 
 
+def potential_duplicate_reports(
+    reports: pd.DataFrame,
+    radius_m: float = 100,
+) -> pd.DataFrame:
+    """Find pairs of nearby, open reports that describe the same issue type."""
+    if not isinstance(reports, pd.DataFrame):
+        raise ValueError("Reports must be provided as a pandas DataFrame.")
+    required = {"report_id", "issue_type", "latitude", "longitude", "status"}
+    missing = required - set(reports.columns)
+    if missing:
+        raise ValueError(f"Reports are missing duplicate detection fields: {', '.join(sorted(missing))}")
+    if isinstance(radius_m, bool):
+        raise ValueError("Duplicate search radius must be a finite positive number.")
+    try:
+        radius = float(radius_m)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Duplicate search radius must be a finite positive number.") from exc
+    if not np.isfinite(radius) or radius <= 0:
+        raise ValueError("Duplicate search radius must be a finite positive number.")
+
+    columns = ["report_id", "nearby_report_id", "issue_type", "distance_m"]
+    frame = reports.copy()
+    frame["_report_id"] = frame["report_id"].astype("string").str.strip()
+    if frame["_report_id"].isna().any() or frame["_report_id"].eq("").any():
+        raise ValueError("Report IDs must be non-empty for duplicate detection.")
+    if frame["_report_id"].duplicated().any():
+        raise ValueError("Report IDs must be unique for duplicate detection.")
+    frame["_latitude"] = pd.to_numeric(frame["latitude"], errors="coerce")
+    frame["_longitude"] = pd.to_numeric(frame["longitude"], errors="coerce")
+    valid_coordinates = (
+        frame["_latitude"].between(-90, 90)
+        & frame["_longitude"].between(-180, 180)
+    )
+    open_reports = frame.loc[frame["status"].ne("Resolved") & valid_coordinates].copy()
+    match_source = open_reports[["_report_id", "issue_type", "_latitude", "_longitude"]].rename(columns={
+        "_latitude": "latitude",
+        "_longitude": "longitude",
+    }).copy()
+    match_source["report_id"] = match_source.pop("_report_id")
+    rows = []
+    for _, report in open_reports.iterrows():
+        issue = report["issue_type"]
+        issue_key = "" if pd.isna(issue) else str(issue).strip().casefold()
+        if not issue_key:
+            continue
+        matches = find_nearby_reports(
+            match_source,
+            report["_latitude"],
+            report["_longitude"],
+            radius_m=radius,
+        )
+        matches = matches.loc[
+            matches["issue_type"].astype("string").str.strip().str.casefold().eq(issue_key)
+            & matches["report_id"].astype(str).gt(report["_report_id"])
+        ]
+        for match in matches.itertuples(index=False):
+            rows.append({
+                "report_id": report["_report_id"],
+                "nearby_report_id": str(match.report_id),
+                "issue_type": str(issue).strip(),
+                "distance_m": float(match.distance_m),
+            })
+    return pd.DataFrame(rows, columns=columns).sort_values(
+        ["distance_m", "report_id", "nearby_report_id"],
+        ignore_index=True,
+    )
+
+
