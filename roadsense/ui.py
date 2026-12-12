@@ -19,6 +19,7 @@ from roadsense.data import (
     feedback_options_for_status,
     issue_type_summary,
     issue_resolution_summary,
+    potential_duplicate_reports,
     new_report_id,
     triage_queue_csv,
     update_report,
@@ -79,6 +80,20 @@ def render_dashboard(reports: pd.DataFrame) -> None:
                        color_discrete_map={"New": "#e5a34d", "Assigned": "#4d82b8", "In progress": "#8b78c8", "Resolved": "#40a784"})
         chart.update_layout(showlegend=False, height=250, margin=dict(l=0, r=10, t=10, b=0), paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
         st.plotly_chart(chart, use_container_width=True)
+
+    st.subheader("Potential duplicate reports")
+    st.caption("Open reports of the same issue type within 100 meters are grouped as review candidates.")
+    duplicates = potential_duplicate_reports(filtered, radius_m=100)
+    if duplicates.empty:
+        st.info("No nearby open reports of the same issue type were found.")
+    else:
+        st.dataframe(duplicates, hide_index=True, use_container_width=True)
+        st.download_button(
+            "Download potential duplicates as CSV",
+            data=duplicates.to_csv(index=False).encode("utf-8"),
+            file_name="roadsense-potential-duplicates.csv",
+            mime="text/csv",
+        )
 
     st.subheader("Open workload by issue type")
     issue_summary = issue_type_summary(filtered)
