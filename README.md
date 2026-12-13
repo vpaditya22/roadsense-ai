@@ -24,6 +24,8 @@ streamlit run app.py
 
 Open the local URL printed by Streamlit (usually http://localhost:8501).
 
+Use the [demo acceptance checklist](docs/DEMO_ACCEPTANCE.md) to review the citizen and municipal workflows before a presentation.
+
 ## Run tests and checks
 
 ```bash
