@@ -461,3 +461,44 @@ def potential_duplicate_reports(
     )
 
 
+def open_issue_hotspots(reports: pd.DataFrame, precision: int = 3) -> pd.DataFrame:
+    """Group open reports into approximate map cells to highlight repeated hotspots."""
+    if not isinstance(reports, pd.DataFrame):
+        raise ValueError("Reports must be provided as a pandas DataFrame.")
+    required = {"issue_type", "status", "priority", "latitude", "longitude"}
+    missing = required - set(reports.columns)
+    if missing:
+        raise ValueError(f"Reports are missing hotspot fields: {', '.join(sorted(missing))}")
+    if isinstance(precision, bool) or not isinstance(precision, int) or not 1 <= precision <= 5:
+        raise ValueError("Hotspot coordinate precision must be an integer from 1 to 5.")
+    frame = reports.loc[reports["status"].ne("Resolved"), list(required)].copy()
+    frame["latitude"] = pd.to_numeric(frame["latitude"], errors="coerce")
+    frame["longitude"] = pd.to_numeric(frame["longitude"], errors="coerce")
+    frame["priority"] = pd.to_numeric(frame["priority"], errors="coerce")
+    valid = (
+        frame["latitude"].between(-90, 90)
+        & frame["longitude"].between(-180, 180)
+        & frame["priority"].between(0, 100)
+    )
+    frame = frame.loc[valid].copy()
+    if frame.empty:
+        return pd.DataFrame(columns=["issue_type", "latitude", "longitude", "open_reports", "urgent_reports", "average_priority"])
+    frame["issue_type"] = frame["issue_type"].fillna("Unknown").astype(str).str.strip().replace("", "Unknown")
+    frame["latitude_cell"] = frame["latitude"].round(precision)
+    frame["longitude_cell"] = frame["longitude"].round(precision)
+    frame["urgent"] = frame["priority"].ge(70)
+    summary = frame.groupby(
+        ["issue_type", "latitude_cell", "longitude_cell"], as_index=False
+    ).agg(
+        latitude=("latitude", "mean"),
+        longitude=("longitude", "mean"),
+        open_reports=("issue_type", "size"),
+        urgent_reports=("urgent", "sum"),
+        average_priority=("priority", "mean"),
+    )
+    return summary.sort_values(
+        ["open_reports", "urgent_reports", "issue_type"],
+        ascending=[False, False, True],
+    ).drop(columns=["latitude_cell", "longitude_cell"]).reset_index(drop=True)
+
+
