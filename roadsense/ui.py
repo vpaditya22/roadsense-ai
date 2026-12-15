@@ -20,6 +20,7 @@ from roadsense.data import (
     issue_type_summary,
     issue_resolution_summary,
     potential_duplicate_reports,
+    open_issue_hotspots,
     new_report_id,
     triage_queue_csv,
     update_report,
@@ -80,6 +81,19 @@ def render_dashboard(reports: pd.DataFrame) -> None:
                        color_discrete_map={"New": "#e5a34d", "Assigned": "#4d82b8", "In progress": "#8b78c8", "Resolved": "#40a784"})
         chart.update_layout(showlegend=False, height=250, margin=dict(l=0, r=10, t=10, b=0), paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
         st.plotly_chart(chart, use_container_width=True)
+
+    st.subheader("Repeated open issue locations")
+    hotspots = open_issue_hotspots(filtered)
+    if hotspots.empty:
+        st.info("No open reports have valid coordinates in the current view.")
+    else:
+        st.caption("Markers show approximate 100-meter map cells. Combine this view with field review before dispatch.")
+        st.map(
+            hotspots.rename(columns={"latitude": "lat", "longitude": "lon"})[["lat", "lon"]],
+            size=hotspots["open_reports"].astype(float) * 20,
+            color="#c74440",
+        )
+        st.dataframe(hotspots, hide_index=True, use_container_width=True)
 
     st.subheader("Potential duplicate reports")
     st.caption("Open reports of the same issue type within 100 meters are grouped as review candidates.")
