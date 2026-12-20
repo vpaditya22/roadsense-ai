@@ -502,3 +502,40 @@ def open_issue_hotspots(reports: pd.DataFrame, precision: int = 3) -> pd.DataFra
     ).drop(columns=["latitude_cell", "longitude_cell"]).reset_index(drop=True)
 
 
+def priority_sla_summary(reports: pd.DataFrame) -> pd.DataFrame:
+    """Summarize open workload against illustrative age targets by priority tier."""
+    if not isinstance(reports, pd.DataFrame):
+        raise ValueError("Reports must be provided as a pandas DataFrame.")
+    required = {"status", "priority", "age_days"}
+    missing = required - set(reports.columns)
+    if missing:
+        raise ValueError(f"Reports are missing priority SLA fields: {', '.join(sorted(missing))}")
+    columns = ["Priority tier", "Age target (days)", "Open reports", "Overdue reports", "Average age (days)"]
+    frame = reports.loc[reports["status"].ne("Resolved"), ["priority", "age_days"]].copy()
+    frame["priority"] = pd.to_numeric(frame["priority"], errors="coerce")
+    frame["age_days"] = pd.to_numeric(frame["age_days"], errors="coerce")
+    if frame["age_days"].dropna().lt(0).any():
+        raise ValueError("Report ages cannot be negative.")
+    frame = frame.loc[frame["priority"].between(0, 100) & frame["age_days"].notna()].copy()
+    tiers = [
+        ("Urgent (85–100)", 85, 3),
+        ("High (70–84)", 70, 7),
+        ("Standard (40–69)", 40, 14),
+        ("Low (0–39)", 0, 30),
+    ]
+    rows = []
+    for label, floor, target in tiers:
+        band = frame.loc[
+            frame["priority"].ge(floor)
+            & (frame["priority"].le(100) if floor == 85 else frame["priority"].lt(floor + (15 if floor == 70 else 30 if floor == 40 else 40)))
+        ]
+        rows.append({
+            "Priority tier": label,
+            "Age target (days)": target,
+            "Open reports": len(band),
+            "Overdue reports": int(band["age_days"].gt(target).sum()),
+            "Average age (days)": float(band["age_days"].mean()) if not band.empty else 0.0,
+        })
+    return pd.DataFrame(rows, columns=columns)
+
+
