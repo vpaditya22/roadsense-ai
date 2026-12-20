@@ -21,6 +21,7 @@ from roadsense.data import (
     issue_resolution_summary,
     potential_duplicate_reports,
     open_issue_hotspots,
+    priority_sla_summary,
     new_report_id,
     triage_queue_csv,
     update_report,
@@ -68,6 +69,21 @@ def render_dashboard(reports: pd.DataFrame) -> None:
     k3.metric("Resolved", summary["resolved_reports"])
     k4.metric("Average open age", f"{summary['average_open_age_days']} days", help="Mean age for open reports in the current view")
     k5.metric("Overdue reports", summary["overdue_reports"], help=f"Open reports waiting at least {overdue_after_days} days in the current view")
+
+    st.subheader("Priority service targets")
+    st.caption("Illustrative age targets: urgent 3 days, high 7, standard 14, low 30. Overdue means age is greater than the target.")
+    sla_summary = priority_sla_summary(filtered)
+    st.plotly_chart(
+        px.bar(
+            sla_summary,
+            x="Overdue reports",
+            y="Priority tier",
+            orientation="h",
+            hover_data=["Age target (days)", "Open reports", "Average age (days)"],
+            title="Open reports past their priority age target",
+        ),
+        use_container_width=True,
+    )
 
     left, right = st.columns([1.55, 1])
     with left:
