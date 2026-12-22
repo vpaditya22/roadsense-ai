@@ -539,3 +539,33 @@ def priority_sla_summary(reports: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=columns)
 
 
+def weekly_intake_summary(reports: pd.DataFrame) -> pd.DataFrame:
+    """Summarize weekly report intake and current open workload for each cohort."""
+    if not isinstance(reports, pd.DataFrame):
+        raise ValueError("Reports must be provided as a pandas DataFrame.")
+    required = {"reported_at", "status", "priority"}
+    missing = required - set(reports.columns)
+    if missing:
+        raise ValueError(f"Reports are missing weekly intake fields: {', '.join(sorted(missing))}")
+    columns = ["Week starting", "Reports received", "Urgent reports", "Currently open reports"]
+    frame = reports[["reported_at", "status", "priority"]].copy()
+    frame["reported_at"] = pd.to_datetime(frame["reported_at"], errors="coerce", utc=True)
+    frame["priority"] = pd.to_numeric(frame["priority"], errors="coerce")
+    frame = frame.loc[frame["reported_at"].notna()].copy()
+    if frame.empty:
+        return pd.DataFrame(columns=columns)
+    frame["Week starting"] = (
+        frame["reported_at"].dt.tz_convert(None).dt.to_period("W-SUN").dt.start_time
+    )
+    frame["urgent"] = frame["priority"].ge(70)
+    frame["open"] = frame["status"].ne("Resolved")
+    summary = frame.groupby("Week starting", as_index=False).agg(
+        **{
+            "Reports received": ("status", "size"),
+            "Urgent reports": ("urgent", "sum"),
+            "Currently open reports": ("open", "sum"),
+        }
+    )
+    return summary[columns].sort_values("Week starting").reset_index(drop=True)
+
+
