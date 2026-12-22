@@ -22,6 +22,7 @@ from roadsense.data import (
     potential_duplicate_reports,
     open_issue_hotspots,
     priority_sla_summary,
+    weekly_intake_summary,
     new_report_id,
     triage_queue_csv,
     update_report,
@@ -169,6 +170,21 @@ def render_dashboard(reports: pd.DataFrame) -> None:
         title="Backlog grouped by time waiting",
     )
     st.plotly_chart(age_chart, use_container_width=True)
+
+    st.subheader("Weekly report intake")
+    weekly_summary = weekly_intake_summary(filtered)
+    if weekly_summary.empty:
+        st.info("No reports with valid submission dates match the current filters.")
+    else:
+        st.caption("Report counts use submission week; open counts reflect each report's current status.")
+        weekly_chart = px.line(
+            weekly_summary,
+            x="Week starting",
+            y=["Reports received", "Urgent reports", "Currently open reports"],
+            markers=True,
+            title="Report intake and current backlog by submission week",
+        )
+        st.plotly_chart(weekly_chart, use_container_width=True)
 
     st.subheader("Triage queue")
     queue = build_triage_queue(filtered)
