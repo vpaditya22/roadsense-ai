@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from datetime import date
 from pathlib import Path
 from uuid import uuid4
 
@@ -325,6 +326,32 @@ def filter_reports(
     if query:
         searchable = reports[["report_id", "road_name", "description"]].fillna("").astype(str)
         mask &= searchable.apply(lambda column: column.str.contains(query, case=False, regex=False)).any(axis=1)
+    return reports.loc[mask].copy()
+
+
+def filter_reports_by_date(
+    reports: pd.DataFrame,
+    start_date: date | None = None,
+    end_date: date | None = None,
+) -> pd.DataFrame:
+    """Filter reports by inclusive submission dates, excluding invalid timestamps."""
+    if not isinstance(reports, pd.DataFrame):
+        raise ValueError("Reports must be provided as a pandas DataFrame.")
+    if "reported_at" not in reports.columns:
+        raise ValueError("Reports are missing reported_at for date filtering.")
+    if start_date is not None and not isinstance(start_date, date):
+        raise ValueError("Start date must be a calendar date.")
+    if end_date is not None and not isinstance(end_date, date):
+        raise ValueError("End date must be a calendar date.")
+    if start_date is not None and end_date is not None and start_date > end_date:
+        raise ValueError("Start date cannot be after end date.")
+    date_text = reports["reported_at"].astype("string").str.strip().str.slice(0, 10)
+    submitted = pd.to_datetime(date_text, errors="coerce").dt.date
+    mask = submitted.notna()
+    if start_date is not None:
+        mask &= submitted.ge(start_date)
+    if end_date is not None:
+        mask &= submitted.le(end_date)
     return reports.loc[mask].copy()
 
 
