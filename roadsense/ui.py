@@ -17,6 +17,7 @@ from roadsense.data import (
     find_nearby_reports,
     filter_reports,
     feedback_options_for_status,
+    filter_reports_by_date,
     issue_type_summary,
     issue_resolution_summary,
     potential_duplicate_reports,
@@ -57,11 +58,24 @@ def render_dashboard(reports: pd.DataFrame) -> None:
         report_search = st.text_input("Find report, street, or description")
         minimum_priority = st.slider("Minimum priority", 0, 100, 0)
         overdue_after_days = st.slider("Overdue after (days)", 1, 60, 14)
+        submitted_dates = pd.to_datetime(reports["reported_at"], errors="coerce").dropna().dt.date
+        date_bounds = (
+            (min(submitted_dates), max(submitted_dates))
+            if not submitted_dates.empty
+            else (date.today(), date.today())
+        )
+        submission_range = st.date_input(
+            "Submission date range",
+            value=date_bounds,
+            help="Filters reports by the calendar date in their submission timestamp.",
+        )
         st.divider()
         st.caption("Prototype boundary")
         st.caption("No live city feeds, dispatch, or model inference are connected.")
 
     filtered = filter_reports(reports, status_filter, issue_filter, report_search, minimum_priority)
+    if isinstance(submission_range, (tuple, list)) and len(submission_range) == 2:
+        filtered = filter_reports_by_date(filtered, submission_range[0], submission_range[1])
     st.subheader("Operations at a glance")
     summary = dashboard_summary(filtered, overdue_after_days=overdue_after_days)
     k1, k2, k3, k4, k5 = st.columns(5)
