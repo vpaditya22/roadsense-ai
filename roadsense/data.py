@@ -596,3 +596,45 @@ def weekly_intake_summary(reports: pd.DataFrame) -> pd.DataFrame:
     return summary[columns].sort_values("Week starting").reset_index(drop=True)
 
 
+def priority_driver_summary(reports: pd.DataFrame) -> pd.DataFrame:
+    """Count how often each scoring factor appears among open reports."""
+    if not isinstance(reports, pd.DataFrame):
+        raise ValueError("Reports must be provided as a pandas DataFrame.")
+    required = {"status", "severity", "traffic", "safety_risk", "age_days", "vulnerable_users"}
+    missing = required - set(reports.columns)
+    if missing:
+        raise ValueError(f"Reports are missing priority driver fields: {', '.join(sorted(missing))}")
+    columns = ["Priority driver", "Reports with driver", "Share of open reports"]
+    frame = reports.loc[reports["status"].ne("Resolved")]
+    if frame.empty:
+        return pd.DataFrame(columns=columns)
+    from roadsense.scoring import priority_drivers
+
+    counts: dict[str, int] = {}
+    for row in frame.itertuples(index=False):
+        drivers = priority_drivers(
+            row.severity,
+            row.traffic,
+            row.safety_risk,
+            row.age_days,
+            row.vulnerable_users,
+            limit=5,
+        )
+        for driver in drivers:
+            label = driver.split(" +", maxsplit=1)[0]
+            if label != "No additional factors":
+                counts[label] = counts.get(label, 0) + 1
+    result = pd.DataFrame([
+        {
+            "Priority driver": driver,
+            "Reports with driver": count,
+            "Share of open reports": count / len(frame),
+        }
+        for driver, count in counts.items()
+    ], columns=columns)
+    return result.sort_values(
+        ["Reports with driver", "Priority driver"],
+        ascending=[False, True],
+    ).reset_index(drop=True)
+
+
