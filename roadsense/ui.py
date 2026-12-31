@@ -23,6 +23,7 @@ from roadsense.data import (
     potential_duplicate_reports,
     open_issue_hotspots,
     priority_sla_summary,
+    priority_driver_summary,
     weekly_intake_summary,
     new_report_id,
     triage_queue_csv,
@@ -99,6 +100,19 @@ def render_dashboard(reports: pd.DataFrame) -> None:
         ),
         use_container_width=True,
     )
+    driver_summary = priority_driver_summary(filtered)
+    if not driver_summary.empty:
+        st.subheader("What drives open report priority")
+        driver_chart = px.bar(
+            driver_summary,
+            x="Reports with driver",
+            y="Priority driver",
+            orientation="h",
+            hover_data=["Share of open reports"],
+            title="Top contributing score factors across open reports",
+        )
+        driver_chart.update_xaxes(rangemode="tozero")
+        st.plotly_chart(driver_chart, use_container_width=True)
 
     left, right = st.columns([1.55, 1])
     with left:
