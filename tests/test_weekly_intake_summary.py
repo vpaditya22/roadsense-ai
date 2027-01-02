@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from roadsense.data import weekly_intake_summary
+from roadsense.data import weekday_intake_summary, weekly_intake_summary
 
 
 def test_weekly_intake_summary_groups_received_urgent_and_currently_open():
@@ -33,3 +33,21 @@ def test_weekly_intake_summary_returns_empty_shape_if_no_valid_dates():
 def test_weekly_intake_summary_requires_date_status_and_priority():
     with pytest.raises(ValueError, match="weekly intake fields"):
         weekly_intake_summary(pd.DataFrame({"reported_at": ["2026-11-09"]}))
+
+
+def test_weekday_intake_summary_returns_all_days_and_counts_urgent_reports():
+    result = weekday_intake_summary(pd.DataFrame({
+        "reported_at": ["2026-11-09", "2026-11-14", "bad-date"],
+        "priority": [80, 65, 95],
+    }))
+
+    assert result["Day"].tolist() == [
+        "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"
+    ]
+    assert result["reports_received"].tolist() == [1, 0, 0, 0, 0, 1, 0]
+    assert result["urgent_reports"].tolist() == [1, 0, 0, 0, 0, 0, 0]
+
+
+def test_weekday_intake_summary_requires_date_and_priority():
+    with pytest.raises(ValueError, match="weekday intake fields"):
+        weekday_intake_summary(pd.DataFrame({"reported_at": ["2026-11-09"]}))

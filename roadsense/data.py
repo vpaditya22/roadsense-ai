@@ -596,6 +596,31 @@ def weekly_intake_summary(reports: pd.DataFrame) -> pd.DataFrame:
     return summary[columns].sort_values("Week starting").reset_index(drop=True)
 
 
+def weekday_intake_summary(reports: pd.DataFrame) -> pd.DataFrame:
+    """Compare report and urgent intake across weekdays for staffing patterns."""
+    if not isinstance(reports, pd.DataFrame):
+        raise ValueError("Reports must be provided as a pandas DataFrame.")
+    required = {"reported_at", "priority"}
+    missing = required - set(reports.columns)
+    if missing:
+        raise ValueError(f"Reports are missing weekday intake fields: {', '.join(sorted(missing))}")
+    names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+    frame = reports[["reported_at", "priority"]].copy()
+    frame["reported_at"] = pd.to_datetime(frame["reported_at"], errors="coerce", utc=True)
+    frame["priority"] = pd.to_numeric(frame["priority"], errors="coerce")
+    frame = frame.loc[frame["reported_at"].notna()].copy()
+    frame["weekday"] = frame["reported_at"].dt.dayofweek
+    frame["urgent"] = frame["priority"].ge(70)
+    counts = frame.groupby("weekday").agg(
+        reports_received=("priority", "size"), urgent_reports=("urgent", "sum")
+    )
+    summary = pd.DataFrame({"weekday": range(7)}).join(counts, on="weekday").fillna(0)
+    summary["Day"] = [names[index] for index in summary["weekday"]]
+    summary["reports_received"] = summary["reports_received"].astype(int)
+    summary["urgent_reports"] = summary["urgent_reports"].astype(int)
+    return summary[["Day", "reports_received", "urgent_reports"]]
+
+
 def priority_driver_summary(reports: pd.DataFrame) -> pd.DataFrame:
     """Count how often each scoring factor appears among open reports."""
     if not isinstance(reports, pd.DataFrame):
