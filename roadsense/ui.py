@@ -25,6 +25,7 @@ from roadsense.data import (
     priority_sla_summary,
     priority_driver_summary,
     weekly_intake_summary,
+    weekday_intake_summary,
     new_report_id,
     triage_queue_csv,
     update_report,
@@ -213,6 +214,18 @@ def render_dashboard(reports: pd.DataFrame) -> None:
             title="Report intake and current backlog by submission week",
         )
         st.plotly_chart(weekly_chart, use_container_width=True)
+
+    st.subheader("Report intake by day of week")
+    weekday_summary = weekday_intake_summary(filtered)
+    weekday_chart = px.bar(
+        weekday_summary,
+        x="Day",
+        y="reports_received",
+        hover_data=["urgent_reports"],
+        title="Submitted reports by weekday",
+        labels={"reports_received": "Reports received", "Day": "Submission day"},
+    )
+    st.plotly_chart(weekday_chart, use_container_width=True)
 
     st.subheader("Triage queue")
     queue = build_triage_queue(filtered)
